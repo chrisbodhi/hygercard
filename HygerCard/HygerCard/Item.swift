@@ -19,12 +19,22 @@ final class Item {
 
 
 //@Model
-final class Blyg {
+final class Blyg: Hashable, Identifiable {
+    static func == (lhs: Blyg, rhs: Blyg) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+
+    let id: UUID
     var title: String
     var authors: [String]
     var location: URL
 
     init(title: String, authors: [String], location: URL) {
+        self.id = UUID()
         self.title = title
         self.authors = authors
         self.location = location

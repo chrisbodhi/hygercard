@@ -6,3 +6,6 @@ dist
 test-results
 __screenshots__
 .vitest
+
+# Local blygd dev tokens
+.blygd-dev.env

@@ -7,49 +7,62 @@
 
 import SwiftUI
 import SwiftData
+import Blygd
 internal import System
+internal import OpenAPIRuntime
 
-let b = Blyg(title: "My blyg", authors: ["a"], location: URL(filePath: "http://intertwingle.tm")!)
-let post = Post(parent: b, kind: Kind(rawValue: "thread")!, author: ["a"], body: "lorem ipsum", hasQuote: true)
-
+let b = Blyg(title: "My blyg", authors: ["auter"], location: URL(filePath: "http://intertwingle.tm")!)
+let post = Post(parent: b, kind: Kind(rawValue: "thread")!, author: ["auter"], body: "lorem ipsum", hasQuote: true)
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var items: [Item]
     private var posts: [Post] = [post]
+    @State private var blygs: [Blyg] = [b]
+    @State private var subscriptions: [Blyg] = []
+    @State private var selected: Blyg?
 
     var body: some View {
-        NavigationViewWrapper {
-            List {
-                ForEach(posts) { post in
-                    CardView(post: post)
+        NavigationSplitView {
+            List(selection: $selected) {
+                ForEach(subscriptions) { blyg in
+                    NavigationLink(value: blyg) {
+                        SubscriptionRow(blyg: blyg)
+                    }
                 }
             }
-//            List {
-//                ForEach(items) { item in
-//                    NavigationLink {
-//                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-//                    } label: {
-//                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-//                    }
-//                }
-//                .onDelete(perform: deleteItems)
-//            }
-#if os(macOS)
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-#endif
             .toolbar {
-#if os(iOS)
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-#endif
                 ToolbarItem {
                     Button(action: addItem) {
                         Label("Add Item", systemImage: "plus")
                     }
                 }
             }
+        } detail: {
+            if let selected {
+                PostsList(blyg: selected)
+            } else {
+                Text("Select a subscription")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task {
+            let server = URL(string: "http://127.0.0.1:8080")!
+            do {
+                // client.readerFeed().ok.body.json
+                // reader:read, expires 90d
+                switch try await BlygdService(server: server, token: "").subscriptions() {
+                case .json(let subs):
+                    subscriptions = (subs.subscriptions?.map { s in
+                        let authorName = (s.author?.value["name"] as? String) ?? ""
+                        return Blyg(title: s.title ?? s.origin, authors: [authorName], location: URL(string: s.origin)!)
+                    })!
+                }
+            } catch {
+                print("blygd error!!", error)
+            }
+            
         }
     }
 
@@ -66,27 +79,6 @@ struct ContentView: View {
                 modelContext.delete(items[index])
             }
         }
-    }
-}
-
-fileprivate struct NavigationViewWrapper<Content: View>: View {
-    let content: () -> Content
-    var posts: [Post] = [post]
-
-    var body: some View {
-#if os(macOS)
-        NavigationSplitView {
-            content()
-        } detail: {
-//            Text("Select an item")
-            List { ForEach(posts) { post in
-                CardView(post: post)
-            }
-            }
-        }
-#else
-        content()
-#endif
     }
 }
 
